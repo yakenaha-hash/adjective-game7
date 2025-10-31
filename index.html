@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>い形容詞・な形容詞 練習（訳・音声付き・GH対応）</title>
+  <style>
+    body { font-family: 'Noto Sans JP', system-ui, -apple-system, sans-serif; background: linear-gradient(to bottom,#eef2ff,#fff); margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; }
+    .container { background:#fff; width:92%; max-width:520px; border-radius:24px; box-shadow:0 6px 18px rgba(0,0,0,.08); padding:24px; text-align:center; }
+    h1 { font-size:1.25rem; margin:0 0 .75rem; }
+    .toolbar { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-bottom:10px; }
+    button { cursor:pointer; border:none; border-radius:10px; padding:10px 14px; font-size:.95rem; }
+    .btn-i { background:#3b82f6; color:#fff; }
+    .btn-na { background:#ec4899; color:#fff; }
+    .btn-reset { background:#fff; color:#333; border:1px solid #d1d5db; font-size:.85rem; }
+    .btn-audio { background:#111827; color:#fff; font-size:.85rem; }
+    .btn-ghost { background:#fff; color:#374151; border:1px solid #d1d5db; font-size:.85rem; }
+    .btn-start { background:#16a34a; color:#fff; font-weight:700; }
+    .word { font-size:2.1rem; font-weight:700; margin:8px 0 4px; }
+    .reading { color:#6b7280; font-size:.95rem; margin-bottom:4px; }
+    .translation { color:#9ca3af; font-size:.8rem; margin-bottom:14px; }
+    .feedback { font-weight:700; margin-top:8px; min-height:1.4em; }
+    .correct { color:#059669; }
+    .wrong { color:#dc2626; }
+    .score { color:#6b7280; font-size:.9rem; margin-top:12px; }
+    .audio-opts { display:flex; gap:8px; justify-content:center; align-items:center; margin-top:8px; }
+    .audio-opts label { font-size:.75rem; color:#6b7280; }
+    input[type="range"] { accent-color:#6366f1; }
+    .test-status { margin-top:10px; font-size:.8rem; color:#6b7280; }
+    .test-status.error { color:#dc2626; }
+    .note { font-size:.75rem; color:#6b7280; margin-top:8px; }
+    .hidden { display:none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>い形容詞・な形容詞 練習（訳・音声付き）</h1>
+
+    <!-- 初回ユーザー操作を確実にするための開始ボタン（GitHub Pages等の音声自動再生対策） -->
+    <div id="gate">
+      <p class="note">はじめに「開始」をクリックしてください（音声読み上げのためにユーザー操作が必要なブラウザがあります）。</p>
+      <button id="startBtn" class="btn-start">開始</button>
+    </div>
+
+    <div id="app" class="hidden">
+      <div class="toolbar">
+        <button class="btn-reset" onclick="resetQuiz()" aria-label="クイズをリセット">リセット</button>
+        <button id="audioToggle" class="btn-audio" onclick="toggleAudio()" aria-pressed="true" aria-label="読み上げのオンオフ">🔊 読み上げ: ON</button>
+        <button class="btn-ghost" onclick="reSpeak()" aria-label="もう一度読み上げ">もう一度🔁</button>
+      </div>
+      <div class="audio-opts">
+        <label>速度 <input id="rate" type="range" min="0.6" max="1.6" step="0.1" value="1"></label>
+        <label>音量 <input id="volume" type="range" min="0" max="1" step="0.05" value="1"></label>
+      </div>
+
+      <div id="quiz" role="region" aria-live="polite"></div>
+      <div class="score" id="score"></div>
+      <div id="testStatus" class="test-status" aria-live="polite"></div>
+      <p class="note">※ GitHub Pages 等のHTTPS環境でご利用ください（ローカルfile://では音声が無効のことがあります）。</p>
+    </div>
+  </div>
+
+  <script>
+    // ====== データ ======
+    const adjectives = [
+      // い形容詞
+      { word: '大きい', reading: 'おおきい', type: 'i', en: 'big', zh: '大' },
+      { word: '小さい', reading: 'ちいさい', type: 'i', en: 'small', zh: '小' },
+      { word: '新しい', reading: 'あたらしい', type: 'i', en: 'new', zh: '新的' },
+      { word: '古い', reading: 'ふるい', type: 'i', en: 'old', zh: '旧的' },
+      { word: '面白い', reading: 'おもしろい', type: 'i', en: 'interesting', zh: '有趣的' },
+      { word: '高い', reading: 'たかい', type: 'i', en: 'tall / expensive', zh: '高的 / 贵的' },
+      { word: '安い', reading: 'やすい', type: 'i', en: 'cheap', zh: '便宜的' },
+      { word: '楽しい', reading: 'たのしい', type: 'i', en: 'fun', zh: '开心的' },
+      { word: 'いい', type: 'i', en: 'good', zh: '好的' },
+      { word: 'おいしい', type: 'i', en: 'delicious', zh: '好吃的' },
+      { word: '難しい', reading: 'むずかしい', type: 'i', en: 'difficult', zh: '难的' },
+      { word: '青い', reading: 'あおい', type: 'i', en: 'blue', zh: '蓝色的' },
+      { word: 'かわいい', reading: 'かわいい', type: 'i', en: 'cute', zh: '可爱的' },
+      // な形容詞
+      { word: '元気', reading: 'げんき', type: 'na', en: 'healthy / lively', zh: '有精神的' },
+      { word: '親切', reading: 'しんせつ', type: 'na', en: 'kind', zh: '亲切的' },
+      { word: '簡単', reading: 'かんたん', type: 'na', en: 'easy', zh: '简单的' },
+      { word: 'きれい', type: 'na', en: 'beautiful / clean', zh: '漂亮的 / 干净的' },
+      { word: 'にぎやか', type: 'na', en: 'lively / bustling', zh: '热闹的' },
+      { word: '静か', reading: 'しずか', type: 'na', en: 'quiet', zh: '安静的' },
+      { word: '便利', reading: 'べんり', type: 'na', en: 'convenient', zh: '方便的' },
+      { word: '有名', reading: 'ゆうめい', type: 'na', en: 'famous', zh: '有名的' },
+      { word: '好き', reading: 'すき', type: 'na', en: 'like / fond of', zh: '喜欢的' },
+      { word: 'きらい', type: 'na', en: 'dislike', zh: '讨厌的' },
+      { word: 'ひま', type: 'na', en: 'free / not busy', zh: '有空的' }
+    ];
+
+    // ====== 状態 ======
+    let pool = [];
+    let index = 0;
+    let score = 0;
+    let hasInteracted = false; // 初回操作フラグ（音声ガード）
+
+    // 音声関連
+    let audioOn = true;
+    let jpVoice = null;
+    let rateEl = null;
+    let volEl = null;
+
+    function pickJapaneseVoice() {
+      const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+      jpVoice = voices.find(v => /ja-JP/i.test(v.lang)) || voices.find(v => v.lang && v.lang.startsWith('ja')) || null;
+    }
+    if ('speechSynthesis' in window) {
+      pickJapaneseVoice();
+      window.speechSynthesis.onvoiceschanged = pickJapaneseVoice;
+    }
+
+    function speak(text) {
+      if (!audioOn || !hasInteracted) return; // 初回操作前は発声しない（モバイル/ブラウザの制限対策）
+      if (!('speechSynthesis' in window)) return;
+      if (!text) return;
+      const uttr = new SpeechSynthesisUtterance(text);
+      uttr.lang = 'ja-JP';
+      uttr.rate = parseFloat(rateEl.value) || 1;
+      uttr.volume = parseFloat(volEl.value) || 1;
+      if (jpVoice) uttr.voice = jpVoice;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(uttr);
+    }
+
+    function reSpeak() {
+      const item = pool[index];
+      if (!item) return;
+      speak(item.reading || item.word);
+    }
+
+    function toggleAudio() {
+      audioOn = !audioOn;
+      const btn = document.getElementById('audioToggle');
+      btn.textContent = (audioOn ? '🔊 読み上げ: ON' : '🔇 読み上げ: OFF');
+      btn.setAttribute('aria-pressed', String(audioOn));
+      if (audioOn) reSpeak();
+      else if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
+    // ====== ユーティリティ ======
+    function shuffle(arr) { return arr.sort(() => Math.random() - 0.5); }
+
+    // ====== 画面描画 ======
+    function renderQuestion() {
+      const quizDiv = document.getElementById('quiz');
+      const scoreDiv = document.getElementById('score');
+
+      if (index >= pool.length) {
+        quizDiv.innerHTML = `<div class='feedback'>終了！正解数：${score} / ${pool.length}</div>`;
+        scoreDiv.textContent = '';
+        return;
+      }
+
+      const item = pool[index];
+      quizDiv.innerHTML = `
+        <div class='word'>${item.word}</div>
+        ${item.reading ? `<div class='reading'>（${item.reading}）</div>` : ''}
+        <div class='translation'>${item.en} / ${item.zh}</div>
+        <div style="display:flex; gap:10px; justify-content:center; margin-bottom:8px;">
+          <button class='btn-i' onclick="checkAnswer('i')">い形容詞</button>
+          <button class='btn-na' onclick="checkAnswer('na')">な形容詞</button>
+        </div>
+        <div id='feedback' class='feedback' aria-live='polite'></div>
+      `;
+      scoreDiv.textContent = `正解数：${score} / ${pool.length}`;
+      speak(item.reading || item.word);
+    }
+
+    function checkAnswer(choice) {
+      hasInteracted = true; // ユーザー操作あり
+      const item = pool[index];
+      const feedbackDiv = document.getElementById('feedback');
+      if (choice === item.type) {
+        feedbackDiv.innerHTML = `<span class='correct'>正解（せいかい）！</span>`;
+      } else {
+        feedbackDiv.innerHTML = `<span class='wrong'>ざんねん！『${item.word}』は${item.type === 'i' ? 'い形容詞' : 'な形容詞'}です。</span>`;
+      }
+      if (choice === item.type) score++;
+      index++;
+      setTimeout(renderQuestion, 2000);
+    }
+
+    function resetQuiz() {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      pool = shuffle([...adjectives]);
+      index = 0;
+      score = 0;
+      renderQuestion();
+    }
+
+    // ====== ゲート処理（GitHub Pages等での音声ブロック回避） ======
+    document.getElementById('startBtn').addEventListener('click', () => {
+      hasInteracted = true;
+      // UI 切替
+      document.getElementById('gate').classList.add('hidden');
+      document.getElementById('app').classList.remove('hidden');
+      // DOMからスライダー参照を取得
+      rateEl = document.getElementById('rate');
+      volEl = document.getElementById('volume');
+      // 初期化
+      pool = shuffle([...adjectives]);
+      index = 0; score = 0;
+      // セルフテスト → 1フレーム後に表示開始
+      setTimeout(() => { runSelfTests(); renderQuestion(); }, 0);
+    });
+
+    // ====== 簡易テスト（Self-tests） ======
+    function runSelfTests() {
+      const status = document.getElementById('testStatus');
+      const errors = [];
+      if (!Array.isArray(adjectives) || adjectives.length === 0) errors.push('adjectives が空です。');
+      adjectives.forEach((a, i) => {
+        if (!a.word) errors.push(`index ${i}: word がありません。`);
+        if (!a.type || !['i','na'].includes(a.type)) errors.push(`index ${i}: type が不正です（${a.type}）。`);
+      });
+      if (!adjectives.some(a => a.type==='i')) errors.push('い形容詞が1件もありません。');
+      if (!adjectives.some(a => a.type==='na')) errors.push('な形容詞が1件もありません。');
+      if (!adjectives.some(a => a.word==='かわいい' && a.type==='i')) errors.push('「かわいい（い形容詞）」が見つかりません。');
+      if (!adjectives.some(a => a.word==='ひま' && a.type==='na')) errors.push('「ひま（な形容詞）」が見つかりません。');
+      if (!('speechSynthesis' in window)) {
+        errors.push('このブラウザは SpeechSynthesis API をサポートしていません。');
+      }
+      if (errors.length) {
+        console.error('[SelfTests] Failed:', errors);
+        status.textContent = 'テスト失敗: ' + errors.join(' / ');
+        status.classList.add('error');
+      } else {
+        console.log('[SelfTests] All tests passed.');
+        status.textContent = 'テストOK（初期データ/表示/分類/音声の基本チェックを通過）';
+        status.classList.remove('error');
+      }
+    }
+  </script>
+</body>
+</html>
